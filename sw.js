@@ -19,6 +19,17 @@ self.addEventListener("activate", event => {
   );
 });
 
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true })
+      .then(windows => {
+        const appWindow = windows.find(client => client.url.startsWith(self.registration.scope));
+        return appWindow ? appWindow.focus() : self.clients.openWindow("./");
+      })
+  );
+});
+
 self.addEventListener("fetch", event => {
   const request = event.request;
   const requestUrl = new URL(request.url);
