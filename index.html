@@ -465,9 +465,14 @@
         installButton.hidden = true;
         installPrompt = null;
       });
+      if (location.protocol !== "file:" &&
+          !window.matchMedia("(display-mode: standalone)").matches &&
+          navigator.standalone !== true) {
+        installButton.hidden = false;
+      }
       installButton.addEventListener("click", async () => {
         if (!installPrompt) {
-          notice.textContent = "在浏览器菜单中选择“安装应用”或“添加到主屏幕”。";
+          notice.textContent = "请在浏览器菜单中选择“安装应用”或“添加到主屏幕”。";
           return;
         }
         installPrompt.prompt();
