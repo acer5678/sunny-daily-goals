@@ -89,6 +89,23 @@
     .metric-label { margin: 0; color: var(--muted); font-size: 11px; }
     .metric-value { margin: 4px 0 0; font-size: 25px; font-weight: 750; letter-spacing: -.05em; line-height: 1.1; }
     .metric-hint { margin: 4px 0 0; color: #a0a59d; font-size: 10px; }
+    .reminder-card {
+      display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 20px;
+      margin-bottom: 18px; padding: 17px 20px; border: 1px solid rgb(128 138 123 / 12%);
+      border-radius: 15px; background: rgb(255 255 255 / 90%); box-shadow: var(--shadow);
+    }
+    .reminder-copy { display: flex; align-items: center; gap: 12px; }
+    .reminder-icon { display: grid; width: 38px; height: 38px; flex: 0 0 38px; place-items: center; border-radius: 12px; background: #f5f1e7; color: #a5813e; font-size: 17px; }
+    .reminder-title { margin: 0; font-size: 12px; font-weight: 720; }
+    .reminder-description { margin: 3px 0 0; color: var(--muted); font-size: 10px; }
+    .reminder-form { display: flex; align-items: center; gap: 8px; }
+    .reminder-time { height: 36px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: #fbfcf9; color: var(--text); font-size: 12px; }
+    .reminder-toggle { display: inline-flex; align-items: center; gap: 6px; color: #647062; font-size: 11px; white-space: nowrap; }
+    .reminder-toggle input { accent-color: var(--green); }
+    .reminder-save { height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--green-soft); color: var(--green-dark); font-size: 11px; font-weight: 700; }
+    .reminder-save:hover { background: #e2eddf; }
+    .reminder-status { grid-column: 1 / -1; margin: -4px 0 0 50px; color: #9aa194; font-size: 10px; }
+    .reminder-alert { margin: 0 0 16px; padding: 12px 15px; border: 1px solid #efdfb9; border-radius: 10px; background: #fff9e9; color: #846b37; font-size: 12px; }
     .goal-panel { overflow: hidden; border: 1px solid rgb(128 138 123 / 12%); border-radius: 17px; background: var(--surface); box-shadow: var(--shadow); }
     .panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 22px 24px 17px; }
     .panel-title { margin: 0; font-size: 15px; font-weight: 720; letter-spacing: -.02em; }
@@ -150,6 +167,9 @@
       .progress-subtitle { font-size: 9px; }
       .metric-card { min-height: 92px; padding: 12px 10px; }
       .metric-value { font-size: 22px; }
+      .reminder-card { grid-template-columns: 1fr; gap: 12px; padding: 15px; }
+      .reminder-form { justify-content: space-between; }
+      .reminder-status { margin: 0; }
       .panel-heading { padding: 19px 16px 14px; }
       .add-form { grid-template-columns: minmax(0, 1fr) 110px auto; gap: 6px; padding-right: 15px; padding-left: 15px; }
       .goal-input, .category-select { padding-right: 8px; padding-left: 9px; font-size: 11px; }
@@ -221,6 +241,24 @@
       </article>
     </section>
 
+    <section class="reminder-card" aria-labelledby="reminder-heading">
+      <div class="reminder-copy">
+        <span class="reminder-icon" aria-hidden="true">◷</span>
+        <div>
+          <h2 class="reminder-title" id="reminder-heading">未完成目标提醒</h2>
+          <p class="reminder-description">到设定时间时，如果今天还有未完成目标，就提醒你。</p>
+        </div>
+      </div>
+      <form class="reminder-form" id="reminder-form">
+        <label class="sr-only" for="reminder-time">每日提醒时间</label>
+        <input class="reminder-time" id="reminder-time" type="time" value="20:00" required>
+        <label class="reminder-toggle"><input id="reminder-enabled" type="checkbox"> 开启</label>
+        <button class="reminder-save" type="submit">保存</button>
+      </form>
+      <p class="reminder-status" id="reminder-status" role="status">需允许浏览器通知，并保持应用打开；关闭后不会定时唤醒。</p>
+    </section>
+    <p class="reminder-alert" id="reminder-alert" role="status" aria-live="polite" hidden></p>
+
     <section class="goal-panel" aria-labelledby="goals-heading">
       <div class="panel-heading">
         <div><h2 class="panel-title" id="goals-heading">今日目标</h2><p class="panel-caption">选几件真正重要的事，专注完成</p></div>
@@ -248,6 +286,7 @@
   <script>
     (() => {
       const STORAGE_KEY = "sunny-daily-goals-v1";
+      const REMINDER_KEY = "sunny-daily-goals-reminder-v1";
       const categories = {
         work: { label: "工作", className: "work" },
         study: { label: "学习", className: "study" },
@@ -260,12 +299,21 @@
       const categoryInput = document.getElementById("goal-category");
       const notice = document.getElementById("storage-notice");
       const announcements = document.getElementById("announcements");
+      const reminderForm = document.getElementById("reminder-form");
+      const reminderTimeInput = document.getElementById("reminder-time");
+      const reminderEnabledInput = document.getElementById("reminder-enabled");
+      const reminderStatus = document.getElementById("reminder-status");
+      const reminderAlert = document.getElementById("reminder-alert");
       const dateLabel = document.getElementById("date-label");
       const weekdayLabel = document.getElementById("weekday-label");
       const dateFormatter = new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "long", day: "numeric" });
       const weekdayFormatter = new Intl.DateTimeFormat("zh-CN", { weekday: "long" });
       let selectedDate = localDate(new Date());
       let goalsByDate = loadGoals();
+      let reminderSettings = loadReminderSettings();
+      reminderTimeInput.value = reminderSettings.time;
+      reminderEnabledInput.checked = reminderSettings.enabled;
+      updateReminderStatus();
 
       function localDate(date) {
         return new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -313,6 +361,86 @@
           console.error("无法保存每日目标：", error);
           notice.textContent = "保存失败，请检查浏览器存储空间或隐私设置。";
           return false;
+        }
+      }
+
+      function loadReminderSettings() {
+        try {
+          const saved = localStorage.getItem(REMINDER_KEY);
+          if (saved === null) return { enabled: false, time: "20:00", lastNotifiedDate: "" };
+          const parsed = JSON.parse(saved);
+          if (!parsed || typeof parsed !== "object") throw new Error("提醒设置格式不正确。");
+          return {
+            enabled: parsed.enabled === true,
+            time: typeof parsed.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(parsed.time) ? parsed.time : "20:00",
+            lastNotifiedDate: typeof parsed.lastNotifiedDate === "string" ? parsed.lastNotifiedDate : ""
+          };
+        } catch (error) {
+          console.error("无法读取提醒设置：", error);
+          return { enabled: false, time: "20:00", lastNotifiedDate: "" };
+        }
+      }
+
+      function saveReminderSettings() {
+        try {
+          localStorage.setItem(REMINDER_KEY, JSON.stringify(reminderSettings));
+          return true;
+        } catch (error) {
+          console.error("无法保存提醒设置：", error);
+          notice.textContent = "提醒设置保存失败，请检查浏览器存储空间。";
+          return false;
+        }
+      }
+
+      function updateReminderStatus(message) {
+        reminderStatus.textContent = message || (reminderSettings.enabled
+          ? `每天 ${reminderSettings.time} 检查未完成目标。应用需保持打开，关闭后不会定时唤醒。`
+          : "需允许浏览器通知，并保持应用打开；关闭后不会定时唤醒。");
+      }
+
+      function showReminderBanner(message) {
+        reminderAlert.textContent = message;
+        reminderAlert.hidden = false;
+      }
+
+      async function checkReminder() {
+        if (!reminderSettings.enabled) return;
+        const now = new Date();
+        const todayKey = dateKey(localDate(now));
+        const nowTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+        if (nowTime < reminderSettings.time || reminderSettings.lastNotifiedDate === todayKey) return;
+
+        const pending = (goalsByDate[todayKey] || []).filter(goal => !goal.done).length;
+        if (!pending) return;
+
+        reminderSettings.lastNotifiedDate = todayKey;
+        saveReminderSettings();
+        const message = `今天还有 ${pending} 个目标没有完成，抽空看看接下来想做哪一件吧。`;
+        try {
+          if ("Notification" in window && Notification.permission === "granted") {
+            const options = {
+              body: message,
+              icon: new URL("./icon.svg", location.href).href,
+              tag: `sunny-goals-${todayKey}`,
+              renotify: false
+            };
+            const registration = navigator.serviceWorker
+              ? await navigator.serviceWorker.getRegistration()
+              : null;
+            if (registration && registration.showNotification) {
+              await registration.showNotification("向日计划提醒", options);
+            } else {
+              const notification = new Notification("向日计划提醒", options);
+              notification.onclick = () => window.focus();
+            }
+            reminderAlert.hidden = true;
+          } else {
+            showReminderBanner(message);
+          }
+          announcements.textContent = message;
+        } catch (error) {
+          console.error("无法显示每日提醒：", error);
+          showReminderBanner(message);
         }
       }
 
@@ -441,6 +569,42 @@
         announcements.textContent = `已添加目标：${title}`;
       });
 
+      reminderForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        const wantsEnabled = reminderEnabledInput.checked;
+        if (wantsEnabled && !("Notification" in window)) {
+          reminderSettings.time = reminderTimeInput.value;
+          reminderSettings.enabled = true;
+          saveReminderSettings();
+          updateReminderStatus("此浏览器不支持系统通知；应用打开时会在页面内提醒。");
+          return;
+        }
+        if (wantsEnabled && Notification.permission !== "granted") {
+          try {
+            const permission = await Notification.requestPermission();
+            if (permission !== "granted") {
+              reminderEnabledInput.checked = false;
+              reminderSettings.enabled = false;
+              reminderSettings.time = reminderTimeInput.value;
+              saveReminderSettings();
+              updateReminderStatus("通知权限未开启。请在浏览器网站设置中允许通知后再启用提醒。");
+              return;
+            }
+          } catch (error) {
+            console.error("无法请求通知权限：", error);
+            reminderEnabledInput.checked = false;
+            updateReminderStatus("无法请求通知权限，请检查浏览器的网站权限设置。");
+            return;
+          }
+        }
+        reminderSettings.time = reminderTimeInput.value;
+        reminderSettings.enabled = wantsEnabled;
+        if (!saveReminderSettings()) return;
+        reminderAlert.hidden = true;
+        updateReminderStatus();
+        if (wantsEnabled) await checkReminder();
+      });
+
       document.getElementById("previous-day").addEventListener("click", () => {
         selectedDate.setDate(selectedDate.getDate() - 1);
         render();
@@ -487,7 +651,13 @@
         });
       }
 
+      window.setInterval(() => { checkReminder(); }, 30000);
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) checkReminder();
+      });
+      window.addEventListener("focus", () => { checkReminder(); });
       render();
+      checkReminder();
     })();
   </script>
 </body>
