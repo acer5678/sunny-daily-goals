@@ -1,0 +1,20 @@
+{
+  "name": "向日计划 · 每日目标",
+  "short_name": "向日计划",
+  "description": "用轻量的每日目标，记录今天的小小进步。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f6f1",
+  "theme_color": "#527d5c",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
